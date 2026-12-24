@@ -3,7 +3,8 @@ name: build-image
 # Builds the libosmos Docker image (./Dockerfile) and pushes it to GHCR as
 # ghcr.io/<owner>/<repo>. Pushes to main, v*.*.* tags and manual dispatches
 # publish; pull requests build without pushing, so a libosmos ref bump is
-# verified before it lands.
+# verified before it lands. :latest is deliberately not tagged here - it is
+# owned by release-image.yml and tracks libosmos releases.
 
 on:
   push:
@@ -54,7 +55,6 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha
-            type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build and push the image
         uses: docker/build-push-action@v7

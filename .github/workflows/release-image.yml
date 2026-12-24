@@ -1,9 +1,11 @@
 name: release-image
 
 # Builds an image from the latest published libosmos release
-# (https://github.com/mrsirg97-rgb/libosmos/releases) and tags it with the
-# matching version: ghcr.io/<owner>/<repo>:<version> (the tag's leading "v"
-# stripped). Manual only for now.
+# (https://github.com/mrsirg97-rgb/libosmos/releases), tags it with the
+# matching version (the tag's leading "v" stripped) and moves :latest to it —
+# this workflow owns :latest, so stable images track libosmos releases while
+# build-image.yml's :main / :sha-* tags track the main branch.
+# Manual only for now.
 
 on:
   workflow_dispatch:
@@ -57,6 +59,7 @@ jobs:
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.release.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
           labels: |
             org.opencontainers.image.version=${{ steps.release.outputs.version }}
             org.opencontainers.image.source=https://github.com/${{ env.LIBOSMOS_REPO }}/releases/tag/${{ steps.release.outputs.tag }}
