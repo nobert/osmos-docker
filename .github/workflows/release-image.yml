@@ -1,0 +1,67 @@
+name: release-image
+
+# Builds an image from the latest published libosmos release
+# (https://github.com/mrsirg97-rgb/libosmos/releases) and tags it with the
+# matching version: ghcr.io/<owner>/<repo>:<version> (the tag's leading "v"
+# stripped). Manual only for now.
+
+on:
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+  LIBOSMOS_REPO: mrsirg97-rgb/libosmos
+
+jobs:
+  release-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Resolve the latest libosmos release
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag=$(gh api "repos/${LIBOSMOS_REPO}/releases/latest" --jq .tag_name) || {
+            echo "::error::could not resolve the latest release of ${LIBOSMOS_REPO} (no published release?)" >&2
+            exit 1
+          }
+          version=${tag#v}
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+          echo "Latest libosmos release: $tag -> image tag $version"
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to the container registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push the release image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.release.outputs.version }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.release.outputs.version }}
+            org.opencontainers.image.source=https://github.com/${{ env.LIBOSMOS_REPO }}/releases/tag/${{ steps.release.outputs.tag }}
+          build-args: |
+            LIBOSMOS_REPO=https://github.com/${{ env.LIBOSMOS_REPO }}.git
+            LIBOSMOS_REF=${{ steps.release.outputs.tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

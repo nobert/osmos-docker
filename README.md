@@ -21,6 +21,12 @@ to GHCR using the workflow's `GITHUB_TOKEN` (no extra secrets needed — the rep
 | pull request | builds only (no push), to verify a ref bump |
 | manual dispatch (`workflow_dispatch`) | builds any `libosmos_ref` (branch or tag) on demand |
 
+`.github/workflows/release-image.yml` (manual, `workflow_dispatch`) resolves the
+**latest published libosmos release** via the GitHub API and builds an image from that
+exact tag, publishing it as `ghcr.io/nobert/osmos-docker:<version>` (the release tag's
+leading `v` stripped, e.g. `0.37.0`) with matching OCI version/source labels — so
+stable images track libosmos releases while `latest` tracks `main`.
+
 The image is built inside `rocm/dev-ubuntu-24.04:7.2` — the same container libosmos's
 own CI uses for its GPU build — so the runtime stage carries exactly the ROCm userland
 the HIP binaries were linked against. The two stages are:
