@@ -5,10 +5,20 @@ name: release-image
 # matching version (the tag's leading "v" stripped) and moves :latest to it —
 # this workflow owns :latest, so stable images track libosmos releases while
 # build-image.yml's :main / :sha-* tags track the main branch.
-# Manual only for now.
+# GitHub release events are repo-local, so poll upstream every 6 hours;
+# manual dispatch forces a rebuild.
 
 on:
   workflow_dispatch:
+  schedule:
+    # Minute 17 avoids the busiest top-of-hour scheduling window (UTC).
+    - cron: "17 */6 * * *"
+
+# A release build can take a while. Serialize runs so an older build cannot
+# overwrite :latest after a newer release has been built.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io
@@ -52,7 +62,28 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Check whether the release image exists
+        id: check
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.release.outputs.version }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          if [ "$FORCE" = "true" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "Manual dispatch: rebuilding $IMAGE"
+            exit 0
+          fi
+
+          if docker buildx imagetools inspect "$IMAGE" >/dev/null 2>&1; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "$IMAGE already exists; skipping build"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "$IMAGE not found; building"
+          fi
+
       - name: Build and push the release image
+        if: ${{ steps.check.outputs.build == 'true' }}
         uses: docker/build-push-action@v7
         with:
           context: .
