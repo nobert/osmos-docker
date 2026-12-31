@@ -21,12 +21,14 @@ to GHCR using the workflow's `GITHUB_TOKEN` (no extra secrets needed — the rep
 | pull request | builds only (no push), to verify a ref bump |
 | manual dispatch (`workflow_dispatch`) | builds any `libosmos_ref` (branch or tag) on demand |
 
-`.github/workflows/release-image.yml` (manual, `workflow_dispatch`) resolves the
-**latest published libosmos release** via the GitHub API and builds an image from that
-exact tag, publishing it as `ghcr.io/nobert/osmos-docker:<version>` (the release tag's
-leading `v` stripped, e.g. `0.37.0`) with matching OCI version/source labels — and
-moves **`:latest` to it**. So stable images track libosmos releases; the `:main` and
-`:sha-*` tags from build-image.yml keep tracking the `main` branch.
+`.github/workflows/release-image.yml` polls the **latest published libosmos release**
+via the GitHub API every 6 hours and can also be run manually (`workflow_dispatch`).
+It builds an image from that exact tag, publishing it as
+`ghcr.io/nobert/osmos-docker:<version>` (the release tag's leading `v` stripped, e.g.
+`0.37.0`) with matching OCI version/source labels — and moves **`:latest` to it**.
+Scheduled runs skip the build when that version tag already exists in GHCR; a manual
+dispatch forces a rebuild. So stable images track libosmos releases automatically;
+the `:main` and `:sha-*` tags from build-image.yml keep tracking the `main` branch.
 
 The image is built inside `rocm/dev-ubuntu-24.04:7.2` — the same container libosmos's
 own CI uses for its GPU build — so the runtime stage carries exactly the ROCm userland
